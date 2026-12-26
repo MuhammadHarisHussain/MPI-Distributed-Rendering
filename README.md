@@ -1,0 +1,113 @@
+# MPI Distributed Rendering
+
+Parallel Mandelbrot renderer using MPI (mpi4py). CSC 4106 Parallel and Distributed Computing semester project, SZABIST Karachi.
+
+**Group:** Muhammad Ahmed Rayyan, Muhammad Haris Hussain
+
+![Rendered Mandelbrot set](docs/mandelbrot.png)
+
+## Strategies
+
+| Script | How rows are assigned |
+|---|---|
+| `src/serial.py` | One process (baseline) |
+| `src/parallel_static.py` | One continuous band per rank |
+| `src/parallel_cyclic.py` | Rank r takes rows r, r+p, r+2p, ... |
+| `src/parallel_dynamic.py` | Rank 0 hands out chunks of rows on demand |
+
+## Requirements
+
+- Windows 10 or 11
+- Python 3
+- Git
+- [Microsoft MPI](https://www.microsoft.com/download/details.aspx?id=105289) (`msmpisetup.exe`). Reopen the terminal after installing.
+
+## Setup
+
+```powershell
+git clone https://github.com/MuhammadHarisHussain/MPI-Distributed-Rendering.git
+```
+
+```powershell
+cd MPI-Distributed-Rendering
+```
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+```powershell
+pip install -r requirements.txt
+```
+
+## Run
+
+Run the serial version first, because the correctness test compares against its output.
+
+```powershell
+python src\serial.py
+```
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\parallel_static.py
+```
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\parallel_cyclic.py
+```
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\parallel_dynamic.py
+```
+
+All renderers accept `--width`, `--height` and `--max-iter`. The dynamic renderer also accepts `--chunk` (rows per task, default 4). Images are saved in `results\`.
+
+## Correctness test
+
+Each check must print `PASS`: the parallel iteration counts are identical to the serial ones.
+
+```powershell
+python src\check.py results\static.npy
+```
+
+```powershell
+python src\check.py results\cyclic.npy
+```
+
+```powershell
+python src\check.py results\dynamic.npy
+```
+
+## Scalability study
+
+Runs p = 1, 2, 4, 8 and 16, three times each, and writes the timings to `results\`:
+
+```powershell
+python src\benchmark.py
+```
+
+The analysis script reads the recorded timings in `docs\data\` and regenerates the table and charts:
+
+```powershell
+python src\analyze.py
+```
+
+## Results
+
+Test laptop: 4 physical cores. Image: 1200x800, 500 iterations. Serial baseline: 22.515 s.
+
+| Strategy | Speedup at p = 4 | Best speedup |
+|---|---|---|
+| Static block | 1.45 | 1.98 (p = 16) |
+| Cyclic | 2.04 | 2.18 (p = 8) |
+| Dynamic | 2.17 | 2.24 (p = 8) |
+
+Full table: [docs/results.md](docs/results.md)
+
+![Speedup](docs/charts/speedup.png)
+
+![Efficiency](docs/charts/efficiency.png)
