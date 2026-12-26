@@ -1,12 +1,9 @@
 """Static block renderer: each rank computes one continuous band of rows."""
-import argparse
-from pathlib import Path
-
 import numpy as np
 from mpi4py import MPI
 
+from common import build_parser, report
 from mandelbrot import render_row
-from serial import save_image
 
 
 def block_ranges(height, size):
@@ -22,12 +19,7 @@ def block_ranges(height, size):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--width", type=int, default=1200)
-    parser.add_argument("--height", type=int, default=800)
-    parser.add_argument("--max-iter", type=int, default=500)
-    args = parser.parse_args()
-
+    args = build_parser().parse_args()
     comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
     size = comm.Get_size()
@@ -56,32 +48,17 @@ def main():
     recv = None
     if rank == 0:
         image = np.empty((args.height, args.width), dtype=np.int32)
-        counts = [(b - a) * args.width for a, b in block_ranges(args.height, size)]
-        displs = [a * args.width for a, _ in block_ranges(args.height, size)]
+        counts = [(b - a) * args.width for a, b in ranges]
+        displs = [a * args.width for a, _ in ranges]
         recv = [image, counts, displs, MPI.INT32_T]
     comm.Gatherv(local, recv, root=0)
     end = MPI.Wtime()
 
-    gather_time = end - gather_start
-    total_time = end - start
     compute_times = comm.gather(compute_time, root=0)
 
     if rank == 0:
-        out = Path("results")
-        out.mkdir(exist_ok=True)
-        np.save(out / "static.npy", image)
-        save_image(image, args.max_iter, out / "static.png")
-
-        mean = sum(compute_times) / size
-        imbalance = max(compute_times) / mean - 1
-
-        print(f"Static block, p={size}")
-        for r, t in enumerate(compute_times):
-            print(f"  rank {r}: compute {t:.3f} s")
-        print(f"  scatter: {scatter_time:.6f} s")
-        print(f"  gather:  {gather_time:.6f} s")
-        print(f"  total:   {total_time:.3f} s")
-        print(f"  load imbalance: {imbalance:.2f}")
+        report("static", image, args, size, compute_times,
+               scatter_time, end - gather_start, end - start)
 
 
 if __name__ == "__main__":
