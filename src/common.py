@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from mandelbrot import VIEWS
 from serial import save_image
 
 
@@ -13,6 +14,7 @@ def build_parser():
     parser.add_argument("--width", type=int, default=1200)
     parser.add_argument("--height", type=int, default=800)
     parser.add_argument("--max-iter", type=int, default=500)
+    parser.add_argument("--view", choices=VIEWS, default="full", help="region to render")
     return parser
 
 

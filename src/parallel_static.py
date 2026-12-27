@@ -36,7 +36,7 @@ def main():
     compute_start = MPI.Wtime()
     local = np.empty((last - first, args.width), dtype=np.int32)
     for i, y in enumerate(range(first, last)):
-        local[i] = render_row(y, args.width, args.height, args.max_iter)
+        local[i] = render_row(y, args.width, args.height, args.max_iter, args.view)
     compute_time = MPI.Wtime() - compute_start
 
     # Wait for the slowest rank, so that waiting is not counted as gather time.

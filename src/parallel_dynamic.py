@@ -11,7 +11,8 @@ RESULT_TAG = 2
 
 def render_chunk(first, last, args):
     return np.array(
-        [render_row(y, args.width, args.height, args.max_iter) for y in range(first, last)],
+        [render_row(y, args.width, args.height, args.max_iter, args.view)
+         for y in range(first, last)],
         dtype=np.int32,
     )
 

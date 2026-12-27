@@ -25,7 +25,7 @@ def main():
     rows = range(first, args.height, step)
     local = np.empty((len(rows), args.width), dtype=np.int32)
     for i, y in enumerate(rows):
-        local[i] = render_row(y, args.width, args.height, args.max_iter)
+        local[i] = render_row(y, args.width, args.height, args.max_iter, args.view)
     compute_time = MPI.Wtime() - compute_start
 
     comm.Barrier()

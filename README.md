@@ -64,9 +64,34 @@ python src\serial.py
 & "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\parallel_dynamic.py
 ```
 
-All renderers accept `--width`, `--height` and `--max-iter`. The dynamic renderer also accepts `--chunk` (rows per task, default 4). Images are saved in `results\`.
+All renderers accept `--width`, `--height`, `--max-iter` and `--view`. The dynamic renderer also accepts `--chunk` (rows per task, default 4).
+
+Each run saves two files in `results\`: a colour `.png` image, and a `.npy` file with the raw iteration counts. Points inside the set are black.
+
+### Views
+
+`--view` selects the region to render:
+
+| View | Region |
+|---|---|
+| `full` | The whole set (default) |
+| `seahorse` | Valley between the main body and the large circle on its left |
+| `elephant` | Valley on the right side of the main body |
+| `spiral` | Close-up of one spiral in the seahorse valley |
+
+```powershell
+python src\serial.py --view seahorse
+```
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\parallel_dynamic.py --view seahorse
+```
+
+The scalability study uses the `full` view only.
 
 ## Correctness test
+
+Run `src\serial.py` first with the same `--width`, `--height`, `--max-iter` and `--view` as the parallel run. The check compares against the last serial result, so different arguments give `FAIL`. Different image sizes are reported separately.
 
 Each check must print `PASS`: the parallel iteration counts are identical to the serial ones.
 
