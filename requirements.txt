@@ -2,3 +2,4 @@ numpy
 mpi4py
 pillow
 matplotlib
+pytest

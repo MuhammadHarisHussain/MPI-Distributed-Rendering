@@ -44,6 +44,23 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+## Demo menu
+
+The easiest way to try everything. It starts MPI itself, so run it with plain Python:
+
+```powershell
+python demo.py
+```
+
+The menu can run the serial version or one strategy, compare all three in a table, check correctness and open the live window. "Change settings" selects the view, the number of processes and the preset:
+
+| Preset | Size | Iterations |
+|---|---|---|
+| `quick` (default) | 600x400 | 200 |
+| `full` | 1200x800 | 500 |
+
+Its times are single runs for demonstration, not results of the scalability study.
+
 ## Run
 
 Run the serial version first, because the correctness test compares against its output.
@@ -123,6 +140,14 @@ python src\check.py results\cyclic.npy
 
 ```powershell
 python src\check.py results\dynamic.npy
+```
+
+### Automated tests
+
+The `pytest` tests render a small image with every strategy at p = 1, 2 and 4, and compare it with the serial result. They use a temporary folder, so `results\` is not changed.
+
+```powershell
+python -m pytest
 ```
 
 ## Scalability study
