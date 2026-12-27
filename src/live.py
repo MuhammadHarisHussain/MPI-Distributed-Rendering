@@ -10,11 +10,11 @@ import numpy as np
 from mpi4py import MPI
 from PIL import Image, ImageTk
 
+import raytracer
 from common import build_parser
 from palette import colorize
 from parallel_dynamic import render_chunk
 from parallel_static import block_ranges
-from serial import save_image
 
 TASK_TAG = 1
 RESULT_TAG = 2
@@ -56,10 +56,11 @@ def pieces(comm, args):
 
 def render(comm, args):
     """Render this rank's rows and send each finished piece to rank 0."""
+    kernel = raytracer.render_chunk if args.scene == "spheres" else render_chunk
     for first, last in pieces(comm, args):
         if comm.iprobe(source=0, tag=STOP_TAG):
             break
-        comm.send((first, render_chunk(first, last, args)), dest=0, tag=RESULT_TAG)
+        comm.send((first, kernel(first, last, args)), dest=0, tag=RESULT_TAG)
     comm.send(None, dest=0, tag=RESULT_TAG)  # this rank has finished
 
     # Sleep until the window is closed. A plain recv would keep a CPU core busy.
@@ -79,7 +80,8 @@ class LiveWindow:
         self.next_row = 0                # next row to hand out (dynamic only)
         self.rows_done = {rank: 0 for rank in self.workers}
 
-        # Iteration counts, plus the same picture in normal and tinted colours.
+        # Raw result (iteration counts or packed colours), plus the picture
+        # in normal and tinted colours.
         self.image = np.zeros((args.height, args.width), dtype=np.int32)
         self.plain = np.full((args.height, args.width, 3), BACKGROUND, dtype=np.uint8)
         self.tinted = self.plain.copy()
@@ -88,7 +90,8 @@ class LiveWindow:
 
     def build_widgets(self):
         self.root = tk.Tk()
-        self.root.title(f"Live render: {self.args.strategy}, {self.args.view} view")
+        scene = "ray-traced scene" if self.args.scene == "spheres" else f"{self.args.view} view"
+        self.root.title(f"Live render: {self.args.strategy}, {scene}")
         self.root.geometry("+10+10")  # top left, so that the whole window fits
 
         # Scale the picture to fit the screen, leaving space for the side panel.
@@ -157,7 +160,10 @@ class LiveWindow:
 
         first, rows = result
         last = first + len(rows)
-        colours = colorize(rows, self.args.max_iter)
+        if self.args.scene == "spheres":
+            colours = raytracer.unpack(rows)
+        else:
+            colours = colorize(rows, self.args.max_iter)
         self.image[first:last] = rows
         self.plain[first:last] = colours
         # Tint: half the normal colour plus half the rank's colour.
@@ -204,10 +210,11 @@ class LiveWindow:
         self.redraw()
         out = Path("results")
         out.mkdir(exist_ok=True)
-        np.save(out / "live.npy", self.image)
-        save_image(self.image, self.args.max_iter, out / "live.png")
+        name = "ray_live" if self.args.scene == "spheres" else "live"
+        np.save(out / f"{name}.npy", self.image)
+        Image.fromarray(self.plain).save(out / f"{name}.png")
         self.status_label.config(text="Finished")
-        print("Saved results/live.npy and results/live.png")
+        print(f"Saved results/{name}.npy and results/{name}.png")
 
     def stop_workers(self):
         """Tell every rank to stop, and receive what is still on its way."""
@@ -220,6 +227,8 @@ class LiveWindow:
 
 def main():
     parser = build_parser()
+    parser.add_argument("--scene", choices=["mandelbrot", "spheres"], default="mandelbrot",
+                        help="spheres is the ray-traced scene (ignores --view and --max-iter)")
     parser.add_argument("--strategy", choices=["static", "cyclic", "dynamic"],
                         default="dynamic")
     parser.add_argument("--chunk", type=int, default=4, help="rows per task (dynamic only)")

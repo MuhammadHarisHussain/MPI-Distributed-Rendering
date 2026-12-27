@@ -13,6 +13,7 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 sys.path.insert(0, str(SRC))
 
 from benchmark import STRATEGIES, find_mpiexec
+from raytracer import hit_sphere, in_shadow, unpack
 
 # 61 rows cannot be divided evenly by 2 or 4, so the ranks get different row counts.
 SIZE = ["--width", "90", "--height", "61", "--max-iter", "100"]
@@ -48,6 +49,40 @@ def test_zoomed_view_equals_serial(tmp_path, strategy):
     serial = render(tmp_path, "serial", *arguments)
     parallel = render(tmp_path, strategy, *arguments, processes=2)
     assert np.array_equal(serial, parallel)
+
+
+@pytest.mark.parametrize("processes", [1, 2, 4], ids=["p1", "p2", "p4"])
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_ray_traced_scene_equals_serial(tmp_path, strategy, processes):
+    size = SIZE[:4]  # the ray tracer has no --max-iter
+    done = run(tmp_path, "ray_serial.py", *size)
+    assert done.returncode == 0, done.stdout + done.stderr
+    done = run(tmp_path, "ray_parallel.py", *size, "--strategy", strategy, processes=processes)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    results = tmp_path / "results"
+    serial = np.load(results / "ray_serial.npy")
+    assert np.array_equal(serial, np.load(results / f"ray_{strategy}.npy"))
+    assert len(np.unique(serial)) > 100  # a real picture, not one flat colour
+
+    done = run(tmp_path, "check.py", f"results/ray_{strategy}.npy")
+    assert done.returncode == 0
+    assert "PASS" in done.stdout
+
+
+def test_ray_hits_sphere_at_known_distance():
+    # A sphere of radius 1 whose centre is 5 away is first hit at distance 4.
+    assert hit_sphere((0, 0, 0), (0, 0, 1), (0, 0, 5), 1) == 4
+    assert hit_sphere((0, 0, 0), (0, 1, 0), (0, 0, 5), 1) is None
+
+
+def test_shadow_and_open_floor():
+    assert in_shadow((0.6, 0.0, 6.5))       # behind the red sphere, away from the light
+    assert not in_shadow((0.0, 0.0, 2.0))   # open floor in front of the spheres
+
+
+def test_unpack_splits_colours():
+    assert unpack(np.array([[0x0A141E]])).tolist() == [[[10, 20, 30]]]
 
 
 def save_results(folder, serial, parallel):

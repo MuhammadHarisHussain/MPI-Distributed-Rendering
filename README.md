@@ -52,12 +52,14 @@ The easiest way to try everything. It starts MPI itself, so run it with plain Py
 python demo.py
 ```
 
-The menu can run the serial version or one strategy, compare all three in a table, check correctness and open the live window. "Change settings" selects the view, the number of processes and the preset:
+The menu can run the serial version or one strategy, compare all three in a table, check correctness and open the live window. "Change settings" selects the scene (Mandelbrot or ray-traced spheres), the view, the number of processes and the preset:
 
 | Preset | Size | Iterations |
 |---|---|---|
 | `quick` (default) | 600x400 | 200 |
 | `full` | 1200x800 | 500 |
+
+The ray-traced scene uses only the size of the preset.
 
 Its times are single runs for demonstration, not results of the scalability study.
 
@@ -106,6 +108,34 @@ python src\serial.py --view seahorse
 
 The scalability study uses the `full` view only.
 
+## Ray-traced scene
+
+A second scene for the same three strategies: five spheres on a checkered floor with one light and shadows. The ray tracer is in `src\raytracer.py` and uses no rendering library.
+
+```powershell
+python src\ray_serial.py
+```
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\ray_parallel.py --strategy dynamic
+```
+
+`--strategy` is `static`, `cyclic` or `dynamic` (default). Both scripts accept `--width` and `--height` (default 1200x800), and `ray_parallel.py` also accepts `--chunk`.
+
+The results are saved as `results\ray_serial`, `results\ray_static` and so on (`.png` and `.npy`). The check compares `ray_` files with `ray_serial.npy`, so run `ray_serial.py` with the same size first:
+
+```powershell
+python src\check.py results\ray_dynamic.npy
+```
+
+To watch it in the live window (saved as `results\ray_live`):
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\live.py --scene spheres
+```
+
+This scene is separate from the scalability study. Its times are only printed, not written to `results\timings.csv`.
+
 ## Live window
 
 Shows the image while it is being rendered. `--strategy` is `static`, `cyclic` or `dynamic` (default).
@@ -144,7 +174,7 @@ python src\check.py results\dynamic.npy
 
 ### Automated tests
 
-The `pytest` tests render a small image with every strategy at p = 1, 2 and 4, and compare it with the serial result. They use a temporary folder, so `results\` is not changed.
+The `pytest` tests render a small image of both scenes with every strategy at p = 1, 2 and 4, and compare it with the serial result. They use a temporary folder, so `results\` is not changed.
 
 ```powershell
 python -m pytest

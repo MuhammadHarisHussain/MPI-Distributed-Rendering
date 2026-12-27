@@ -56,14 +56,15 @@ def master(comm, args):
     return image, scatter_time, gather_time
 
 
-def worker_loop(comm, args):
+def worker_loop(comm, args, render=render_chunk):
+    """Render chunks until rank 0 sends None. The ray tracer passes its own function."""
     compute_time = 0.0
     while True:
         task = comm.recv(source=0, tag=TASK_TAG)
         if task is None:
             return compute_time
         t = MPI.Wtime()
-        rows = render_chunk(task[0], task[1], args)
+        rows = render(task[0], task[1], args)
         compute_time += MPI.Wtime() - t
         comm.Send(rows, dest=0, tag=RESULT_TAG)
 

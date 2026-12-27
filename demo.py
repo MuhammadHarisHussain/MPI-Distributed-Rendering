@@ -20,7 +20,7 @@ PRESETS = {
 
 MENU = """
 MPI Distributed Rendering
-Settings: {preset} preset ({width}x{height}, {max_iter} iterations), {view} view, p = {processes}
+Settings: {settings}
 
   1  Run the serial version
   2  Run one parallel strategy
@@ -53,6 +53,7 @@ def read_seconds(output):
 class Demo:
     def __init__(self):
         self.mpiexec = find_mpiexec()
+        self.scene = "mandelbrot"
         self.preset = "quick"
         self.view = "full"
         self.processes = 4
@@ -71,21 +72,43 @@ class Demo:
 
     def size_arguments(self):
         width, height, max_iter = PRESETS[self.preset]
-        return ["--width", str(width), "--height", str(height),
-                "--max-iter", str(max_iter), "--view", self.view]
+        size = ["--width", str(width), "--height", str(height)]
+        if self.scene == "spheres":
+            return size
+        return [*size, "--max-iter", str(max_iter), "--view", self.view]
+
+    def settings_text(self):
+        width, height, max_iter = PRESETS[self.preset]
+        if self.scene == "spheres":
+            scene = f"ray-traced spheres, {self.preset} preset ({width}x{height})"
+        else:
+            scene = (f"Mandelbrot {self.view} view, {self.preset} preset "
+                     f"({width}x{height}, {max_iter} iterations)")
+        return f"{scene}, p = {self.processes}"
+
+    def result_file(self, name):
+        """Results of the ray-traced scene are saved under their own names."""
+        prefix = "ray_" if self.scene == "spheres" else ""
+        return f"results/{prefix}{name}.npy"
 
     def render(self, name):
         """Run "serial" or one strategy, and return its output."""
         print(f"Rendering: {name}...", flush=True)
-        script = "serial.py" if name == "serial" else f"parallel_{name}.py"
-        output = self.run(script, *self.size_arguments(), mpi=name != "serial")
+        arguments = self.size_arguments()
+        if self.scene == "spheres":
+            script = "ray_serial.py" if name == "serial" else "ray_parallel.py"
+            if name != "serial":
+                arguments += ["--strategy", name]
+        else:
+            script = "serial.py" if name == "serial" else f"parallel_{name}.py"
+        output = self.run(script, *arguments, mpi=name != "serial")
         if output is not None:
             self.rendered.add(name)
         return output
 
     def is_correct(self, name):
         """Use check.py to compare one result with the serial result."""
-        return self.run("check.py", f"results/{name}.npy") is not None
+        return self.run("check.py", self.result_file(name)) is not None
 
     def show_serial(self):
         print(self.render("serial") or "The run failed.")
@@ -119,7 +142,7 @@ class Demo:
         if "serial" not in self.rendered and self.render("serial") is None:
             return
         for name in names:
-            output = self.run("check.py", f"results/{name}.npy")
+            output = self.run("check.py", self.result_file(name))
             if output:
                 print(output.strip())
 
@@ -129,14 +152,17 @@ class Demo:
             return
         strategy = choose("Strategy", STRATEGIES, "dynamic")
         print("Close the window to return to the menu.", flush=True)
-        output = self.run("live.py", *self.size_arguments(), "--strategy", strategy, mpi=True)
+        output = self.run("live.py", *self.size_arguments(), "--scene", self.scene,
+                          "--strategy", strategy, mpi=True)
         # Nothing is saved if the window was closed before the render finished.
         if output and "Saved" in output:
             self.rendered.add("live")
 
     def change_settings(self):
+        self.scene = choose("Scene", ["mandelbrot", "spheres"], self.scene)
         self.preset = choose("Preset", list(PRESETS), self.preset)
-        self.view = choose("View", list(VIEWS), self.view)
+        if self.scene == "mandelbrot":
+            self.view = choose("View", list(VIEWS), self.view)
         self.processes = int(choose("Processes", ["1", "2", "4", "8"],
                                     str(self.processes)))
         self.rendered.clear()  # older results do not match the new settings
@@ -145,9 +171,7 @@ class Demo:
         actions = {"1": self.show_serial, "2": self.show_strategy, "3": self.compare,
                    "4": self.check, "5": self.live, "6": self.change_settings}
         while True:
-            width, height, max_iter = PRESETS[self.preset]
-            print(MENU.format(preset=self.preset, width=width, height=height,
-                              max_iter=max_iter, view=self.view, processes=self.processes))
+            print(MENU.format(settings=self.settings_text()))
             choice = input("Choice: ").strip()
             if choice == "0":
                 return
