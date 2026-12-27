@@ -89,6 +89,24 @@ python src\serial.py --view seahorse
 
 The scalability study uses the `full` view only.
 
+## Live window
+
+Shows the image while it is being rendered. `--strategy` is `static`, `cyclic` or `dynamic` (default).
+
+```powershell
+& "$env:MSMPI_BIN\mpiexec.exe" -n 4 python src\live.py --strategy static
+```
+
+Rank 0 only displays, so `-n 4` gives 3 rendering ranks with every strategy. At least 2 processes are needed. The window shows the elapsed time and the rows completed by each rank. "Tint rows by rank" colours each row by the rank that rendered it. Close the window to end the program.
+
+**For demonstration only.** The elapsed time includes drawing and display delays, so it is never used in the scalability study.
+
+A finished render is saved as `results\live.npy`. To check it, run `src\serial.py` with the same arguments first:
+
+```powershell
+python src\check.py results\live.npy
+```
+
 ## Correctness test
 
 Run `src\serial.py` first with the same `--width`, `--height`, `--max-iter` and `--view` as the parallel run. The check compares against the last serial result, so different arguments give `FAIL`. Different image sizes are reported separately.
