@@ -164,6 +164,33 @@ The analysis script reads the recorded timings in `docs\data\` and regenerates t
 python src\analyze.py
 ```
 
+## Chunk-size and weak-scaling studies
+
+Each setting runs three times and the median is used. Run it on an idle, plugged-in computer. It takes about 11 minutes on the test laptop.
+
+```powershell
+python src\studies.py
+```
+
+| Study | What changes | What stays constant |
+|---|---|---|
+| Chunk size | Chunk size 1, 2, 4, 8, 16, 32 | Dynamic, p = 4, 1200x800, 500 iterations |
+| Weak scaling | p = 1, 2, 4, 8 and height 200 x p | 1200x200 pixels per process, 500 iterations |
+
+Weak efficiency is T_1 / T_p, and the ideal value is 1. In the dynamic strategy, rank 0 only hands out rows, so each worker renders p / (p - 1) times the pixels of a static or cyclic rank. This limits its weak efficiency to about (p - 1) / p for p > 1.
+
+The raw timings are saved in `docs\data\` and the charts in `docs\charts\`. `--study chunk` or `--study weak` runs only one study. To redraw the charts from the saved timings without running anything:
+
+```powershell
+python src\studies.py --plot-only
+```
+
+To test the script in a few seconds, with output in `results\studies_tiny\` only:
+
+```powershell
+python src\studies.py --tiny
+```
+
 ## Results
 
 Test laptop: 4 physical cores. Image: 1200x800, 500 iterations. Serial baseline: 22.515 s.
@@ -179,3 +206,21 @@ Full table: [docs/results.md](docs/results.md)
 ![Speedup](docs/charts/speedup.png)
 
 ![Efficiency](docs/charts/efficiency.png)
+
+### Chunk size
+
+The median times are all between 9.80 s and 10.26 s, and most of the ranges overlap. The chunk size had no clear effect between 1 and 32 rows. The bars show the fastest and slowest of the three runs.
+
+![Chunk size](docs/charts/chunk_size.png)
+
+### Weak scaling
+
+| Strategy | p = 1 | p = 2 | p = 4 | p = 8 |
+|---|---|---|---|---|
+| Static block | 1.00 | 0.85 | 0.45 | 0.28 |
+| Cyclic | 1.00 | 0.89 | 0.59 | 0.34 |
+| Dynamic | 1.00 | 0.51 | 0.67 | 0.36 |
+
+At p = 2, dynamic has only one worker, so its efficiency is about 0.5. At p = 8, eight processes share 4 physical cores. The times of cyclic and dynamic overlap there, so neither is clearly better.
+
+![Weak scaling](docs/charts/weak_scaling.png)
