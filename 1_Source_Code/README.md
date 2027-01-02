@@ -1,8 +1,14 @@
 # MPI Distributed Rendering
 
-Parallel Mandelbrot renderer using MPI (mpi4py). CSC 4106 Parallel and Distributed Computing semester project, SZABIST Karachi.
+CSC 4106 Parallel and Distributed Computing, SZABIST Karachi.
 
 **Group:** Muhammad Ahmed Rayyan, Muhammad Haris Hussain
+
+| Folder | Contents |
+|---|---|
+| [1_Source_Code](1_Source_Code) | Code, tests, data, charts and run instructions |
+| [2_Report](2_Report) | Project report |
+| [3_Demo_Video](3_Demo_Video) | Demo video |
 
 ![Rendered Mandelbrot set](docs/mandelbrot.png)
 
